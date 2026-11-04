@@ -764,9 +764,11 @@ impl<R: Read + Seek> DwgReader<R> {
             // Section name (64 bytes, zero-padded)
             let mut name_buf = [0u8; 64];
             cursor.read_exact(&mut name_buf)?;
-            let name = String::from_utf8_lossy(&name_buf)
-                .trim_end_matches('\0')
-                .to_string();
+            // El nombre termina en el primer NUL: el resto del búfer de 64 bytes puede traer basura
+            // (AutoCAD 2013+ no lo rellena con ceros) y con trim_end_matches la sección
+            // «AcDb:Handles» nunca coincidía -> el dibujo se leía vacío.
+            let fin = name_buf.iter().position(|&b| b == 0).unwrap_or(name_buf.len());
+            let name = String::from_utf8_lossy(&name_buf[..fin]).to_string();
 
             // Per-page entries: pageNumber(4), compressedSize(4), offset(8)
             let mut pages = Vec::new();
